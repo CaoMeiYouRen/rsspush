@@ -1,9 +1,10 @@
 # RSSPush
 
-RSSPush 是一款 Web 应用，它可以监测RSS变动，并发送最新内容到微信、Webhook 和 Telegram, Discord, Slack, Amazon SNS, Gotify 等数十个消息通道。
+RSSPush 是一款 Web 应用，它可以监测 RSS 变动，并通过 Server酱 Max 推送到手机（也兼容旧版 Server酱 Turbo / Server酱³ 的 SendKey），或推送到 Webhook 和 Telegram, Discord, Slack, Amazon SNS, Gotify 等数十个消息通道。
 
 ## 最近更新
 
+1. `2026.12.13.1959`版本更新：支持 Server酱 Max（`scx-` 开头的 SendKey 直接可用）、限流自动排队重试（不再静默丢消息）、单个源抓取失败不再中断整轮、运行时升级到 Node 26 LTS、文本加工模型可通过 `OPENAI_MODEL` 配置；**本版起不再提供 32 位 ARM（armv7）镜像**
 1. `2024.10.01.10.04`版本更新：添加Feed测试按钮，同时兼容Server酱Turbo和Server酱³的key
 1. `2023.09.03.14.30`版本更新：支持了HTTP代理、支持黑白名单关键词、支持自动翻译Feed为中文
 
@@ -40,7 +41,11 @@ RSSPush 采用 Docker 方式部署应用，并提供一键安装命令生成界�
 
 ### 环境要求
 
-RSSPush 需要 x86/arm64 架构的 Docker环境，请预先安装好 Docker 和 Docker-compose。如果你使用[腾讯云的Ubuntu18.04/20.04](https://curl.qcloud.com/VPjlS4gj) 也可以通过一键安装命令来自动安装。
+RSSPush 需要 x86_64 或 arm64 架构的 Docker 环境，请预先安装好 Docker 和 Docker-compose。
+
+如果你使用[腾讯云的Ubuntu18.04/20.04](https://curl.qcloud.com/VPjlS4gj) 也可以通过一键安装命令来自动安装。
+
+> **32 位 ARM（armv7）自 `2026.12.13.1959` 起不再支持。** Node.js 24+ 已不提供 32 位 ARM 构建，为它单独维护一套旧运行时并不划算。树莓派等 32 位设备请使用最后一个带 armv7 的版本 `2024.10.01.10.04`（运行时较旧，建议尽快升级到 64 位系统后回到最新版）。
 
 ### 生成安装命令
 
@@ -90,7 +95,8 @@ services:
 1. `RSS_BASE`：RSSHUB工具中默认的服务器地址
 1. `HTTP_PROXY`：fetch rss时可支持的HTTP代理，注意IP要容器内可以访问，不要用127.0.0.1这种环回地址
 1. `OPENAI_KEY`：OpenAI/API2D的Key，翻译会用到
-1. `OPENAI_API_BASE`：自定义OpenAI API的入口，不需要加 `/v1/...` 部分
+1. `OPENAI_API_BASE`：自定义 OpenAI API 的入口，结尾带不带 `/v1` 都可以（程序会自动归一）
+1. `OPENAI_MODEL`：翻译使用的模型，例如 `gpt-4o-mini`；不填则用 `gpt-3.5-turbo`（超过 3000 字自动换 `gpt-3.5-turbo-16k`）
 1. `TRANSLATE_MAX_LEN`：参与翻译的Markdown最大长度，默认为8000字符，超过部分截断
 
 默认情况下，docker-compose命令还部署了一个本地RSSHub（一个包含两千多个订阅源的RSS工具），以方便大家使用。
@@ -164,11 +170,17 @@ services:
 
 1. Feed URL：RSS地址，输入后可以点击后边的「测试」按钮，查看服务器能够抓取到Feed内容。有时候因为机房网络问题，在你电脑上可以获取到的Feed，在机房不一定能获取到。
 1. 监测间隔时间：每隔多久监测一次，默认是60分钟。如果希望每分钟都监测，可以填0。
-1. SendKey：RSSPush使用[Server酱](https://sct.ftqq.com?fr=rsshub)将监测到的内容推送到微信，因此我们需要申请一个Sendkey。
+1. SendKey：RSSPush 使用 [Server酱 Max](https://max.ft07.com?fr=rsspush) 把监测到的内容推送到手机，因此需要申请一个 SendKey。旧版 Server酱 Turbo（`SCT…`）与 Server酱³（`sctp…`）的 Key 仍然可以直接填。
 
 #### 如何获得 SendKey
 
-登录[Server酱官网](https://sct.ftqq.com?fr=rsshub)，进入「[Key&API](https://sct.ftqq.com/sendkey)」，点击「复制」按钮即可。
+1. 打开 [Server酱 Max 控制台](https://max.ft07.com?fr=rsspush)，用邮箱注册/登录；
+2. 按「3 分钟快速上手」安装手机 App 并完成本机诊断；
+3. 进入「Key 管理」，复制 `scx-` 开头的 SendKey 填进 RSSPush 即可。
+
+> 已经在用 Server酱 Turbo / Server酱³？两种方式都行：直接把原 Key 填进来（自动兼容），或在 Max 控制台开启「旧 Key 接管」，原有地址与 Key 一行不改即可收到 Max 推送。
+
+> 注意 Server酱 Max 的两层限制：账号 **50 条/分钟**、单 Key 滚动 **24 小时 1000 次**（失败也计数）。RSSPush 已内置全局节流（默认 45 条/分钟）与失败重试，正常使用不会触发；正文超过 **32KB** 会被截断并提示。
 
 ![](image/20220903160103.png)  
 
